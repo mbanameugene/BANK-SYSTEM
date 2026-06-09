@@ -1,23 +1,41 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class FirebaseAuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // Sign Up (Requirement 2.1)
-  Future<User?> signUpWithEmailAndPassword(String email, String password) async {
+  // Sign Up and create a database record
+  Future<User?> signUpWithEmailAndPassword(
+      String email, String password, String name) async {
     try {
       UserCredential credential = await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
-      return credential.user;
+
+      User? user = credential.user;
+
+      if (user != null) {
+        // Create the user document in the Firestore 'users' collection
+        await _firestore.collection('users').doc(user.uid).set({
+          'uid': user.uid,
+          'name': name,
+          'email': email,
+          'balance': 0.0, // New accounts start with 0.0 XAF balance
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      return user;
     } catch (e) {
-      rethrow;
+      print("Error signing up: $e");
+      return null;
     }
   }
 
-  // Login (Requirement 2.2)
-  Future<User?> signInWithEmailAndPassword(String email, String password) async {
+  // Sign In
+  Future<User?> signInWithEmailAndPassword(
+      String email, String password) async {
     try {
       UserCredential credential = await _auth.signInWithEmailAndPassword(
         email: email,
@@ -25,20 +43,12 @@ class FirebaseAuthService {
       );
       return credential.user;
     } catch (e) {
-      rethrow;
+      print("Error signing in: $e");
+      return null;
     }
   }
 
-  // Reset/Recovery Email (Requirement 2.4)
-  Future<void> sendPasswordReset(String email) async {
-    try {
-      await _auth.sendPasswordResetEmail(email: email);
-    } catch (e) {
-      rethrow;
-    }
-  }
-
-  // Logout (Requirement 2.3)
+  // Sign Out
   Future<void> signOut() async {
     await _auth.signOut();
   }
